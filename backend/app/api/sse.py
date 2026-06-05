@@ -6,49 +6,59 @@ from sse_starlette.sse import EventSourceResponse
 from sqlalchemy.orm import Session
 
 from app.models.base import SessionLocal
-from app.services.task import execute_task
-from app.services.conversation import create_user_message, create_agent_message
+from app.services.task import get_task
+from app.services.conversation import create_agent_message
 
 router = APIRouter(tags=["sse"])
 
 
-def get_db_sync():
-    db = SessionLocal()
-    try:
-        return db
-    except:
-        db.close()
-        raise
-
-
-@router.get("/conversations/{conv_id}/messages/stream")
-async def stream_task(conv_id: int, request: Request, content: str = ""):
+@router.get("/conversations/{conv_id}/tasks/{task_id}/stream")
+async def stream_task(conv_id: int, task_id: int, request: Request):
     async def event_generator():
         db = SessionLocal()
         try:
-            create_user_message(db, conv_id, content=content)
+            sent_count = 0
+            started = False
 
-            task = await asyncio.to_thread(execute_task, db, conv_id, content, [])
+            while True:
+                if await request.is_disconnected():
+                    break
 
-            if task.status == "failed":
-                yield {"event": "task_error", "data": json.dumps({"error": task.error_log}, ensure_ascii=False)}
-                return
+                task = get_task(db, task_id)
+                if not task:
+                    break
 
-            steps = task.sub_tasks.get("sub_tasks", []) if task.sub_tasks else []
-            yield {"event": "task_start", "data": json.dumps({"task_id": task.id, "sub_tasks": steps}, ensure_ascii=False)}
+                if task.status == "failed":
+                    yield {"event": "task_error", "data": json.dumps({"error": task.error_log}, ensure_ascii=False)}
+                    break
 
-            for step in steps:
-                yield {"event": "step_start", "data": json.dumps(step, ensure_ascii=False)}
+                # 获取最新步骤
+                steps = task.sub_tasks.get("sub_tasks", []) if task.sub_tasks else []
+
+                # task_start 只发一次
+                if not started and steps:
+                    yield {
+                        "event": "task_start",
+                        "data": json.dumps({"task_id": task.id, "sub_tasks": steps}, ensure_ascii=False),
+                    }
+                    started = True
+                    sent_count = len(steps)
+
+                # 发送新产生的步骤
+                while sent_count < len(steps):
+                    step = steps[sent_count]
+                    evt_type = step.get("event", "step_result")
+                    evt_data = step.get("data", {})
+                    yield {"event": evt_type, "data": json.dumps(evt_data, ensure_ascii=False)}
+                    sent_count += 1
+
+                if task.status == "done":
+                    yield {"event": "task_done", "data": json.dumps({"summary": task.result}, ensure_ascii=False)}
+                    if task.result:
+                        create_agent_message(db, conv_id, task.result, "orchestrator")
+                    break
+
                 await asyncio.sleep(0.5)
-                yield {
-                    "event": "step_result",
-                    "data": json.dumps({"agent": step["agent"], "result": f"[{step['agent']}] 分析完成"}, ensure_ascii=False),
-                }
-
-            yield {"event": "task_done", "data": json.dumps({"summary": task.result}, ensure_ascii=False)}
-
-            if task.result:
-                create_agent_message(db, conv_id, task.result, "orchestrator")
         finally:
             db.close()
 

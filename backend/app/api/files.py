@@ -12,6 +12,16 @@ async def upload_file(file: UploadFile = File(...)):
 
     preview = get_preview(file_path, file.content_type)
 
+    # 上传后自动建立 RAG 索引
+    if preview:
+        try:
+            from app.services.rag import index_text
+            chunks = index_text(file_path, preview)
+        except Exception:
+            chunks = 0
+    else:
+        chunks = 0
+
     return {
         "code": 0,
         "message": "success",
@@ -22,5 +32,6 @@ async def upload_file(file: UploadFile = File(...)):
             "mime_type": file.content_type,
             "size": len(content),
             "content_preview": preview,
+            "indexed_chunks": chunks,
         },
     }

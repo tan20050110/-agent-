@@ -53,18 +53,27 @@ export const useChatStore = create<ChatState>((set, get) => ({
     switch (evt.event) {
       case 'task_start':
         get().resetExecution();
-        const subTasks = data.sub_tasks as SubTask[];
-        if (subTasks) {
-          subTasks.forEach((st) =>
-            get().addExecutionStep({ agent: st.agent, description: st.description, status: 'pending' })
-          );
-        }
+        break;
+      case 'supervisor_decision':
+        get().addExecutionStep({
+          agent: 'supervisor',
+          description: `调度决策 → ${data.next}`,
+          status: 'done',
+        });
         break;
       case 'step_start':
-        get().updateStepStatus(data.agent, 'running');
+        if (data.agent) {
+          get().addExecutionStep({ agent: data.agent, description: data.description || '', status: 'running' });
+        }
         break;
       case 'step_result':
-        get().updateStepStatus(data.agent, 'done');
+        if (data.agent) {
+          get().addExecutionStep({
+            agent: data.agent,
+            description: data.result ? data.result.substring(0, 100) : '分析完成',
+            status: 'done',
+          });
+        }
         break;
       case 'task_done':
         get().addMessage({

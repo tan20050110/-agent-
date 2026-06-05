@@ -7,10 +7,10 @@ from PyPDF2 import PdfReader
 from app.config import settings
 
 
-def extract_pdf_text(file_path: str) -> str:
+def extract_pdf_text(file_path: str, max_pages: int = 20) -> str:
     reader = PdfReader(file_path)
     texts = []
-    for page in reader.pages[:5]:
+    for page in reader.pages[:max_pages]:
         t = page.extract_text()
         if t:
             texts.append(t)
@@ -40,6 +40,12 @@ def get_preview(filepath: str, mime: str) -> str | None:
     if mime in ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "application/vnd.ms-excel"):
         return extract_excel_text(filepath)
+    if mime and (mime.startswith("text/") or mime in ("application/json",)):
+        try:
+            with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
+                return f.read()
+        except Exception:
+            return None
     return None
 
 

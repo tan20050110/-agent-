@@ -1,29 +1,64 @@
 import type { SSEEvent } from '@/types';
 
+let lastStepCount = 0;
+
 export function subscribeTaskStream(
   convId: number,
-  content: string,
+  taskId: number,
   onEvent: (event: SSEEvent) => void,
-  onError?: (err: Event) => void
-): EventSource {
-  const url = `/api/v1/conversations/${convId}/messages/stream?content=${encodeURIComponent(content)}`;
-  const es = new EventSource(url);
+  onError?: () => void,
+  onComplete?: () => void
+): () => void {
+  lastStepCount = 0;
+  let active = true;
 
-  const eventTypes = ['task_start', 'step_start', 'step_chunk', 'step_result', 'task_done', 'task_error'];
+  const poll = async () => {
+    if (!active) return;
 
-  eventTypes.forEach((type) => {
-    es.addEventListener(type, (e: MessageEvent) => {
-      onEvent({ event: type, data: e.data });
-    });
-  });
+    try {
+      const res = await fetch(`/api/v1/conversations/${convId}/tasks/${taskId}`);
+      const json = await res.json();
+      const task = json.data;
+      if (!task) return;
 
-  es.onerror = (err) => {
-    onError?.(err);
-    es.close();
+      // 有 sub_tasks 就推送步骤
+      const steps = task.sub_tasks?.sub_tasks || [];
+
+      // task_start 只发一次
+      if (lastStepCount === 0 && steps.length > 0) {
+        onEvent({ event: 'task_start', data: JSON.stringify({ task_id: task.id, sub_tasks: steps }) });
+      }
+
+      // 发送新步骤
+      while (lastStepCount < steps.length) {
+        const step = steps[lastStepCount];
+        onEvent({
+          event: step.event || 'step_result',
+          data: JSON.stringify(step.data || step),
+        });
+        lastStepCount++;
+      }
+
+      if (task.status === 'done') {
+        onEvent({ event: 'task_done', data: JSON.stringify({ summary: task.result }) });
+        onComplete?.();
+        return;
+      }
+
+      if (task.status === 'failed') {
+        onEvent({ event: 'task_error', data: JSON.stringify({ error: task.error_log }) });
+        onError?.();
+        return;
+      }
+
+      if (active) setTimeout(poll, 1000);
+    } catch (err) {
+      if (active) {
+        onError?.();
+      }
+    }
   };
 
-  es.addEventListener('task_done', () => es.close());
-  es.addEventListener('task_error', () => es.close());
-
-  return es;
+  setTimeout(poll, 500);
+  return () => { active = false; };
 }

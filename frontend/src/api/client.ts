@@ -22,8 +22,11 @@ export async function deleteConversation(id: number): Promise<void> {
   await api.delete(`/conversations/${id}`);
 }
 
-export async function sendMessage(convId: number, content: string): Promise<{ message_id: number }> {
-  const res = await api.post<APIResponse<{ message_id: number }>>(`/conversations/${convId}/messages`, { content });
+export async function sendMessage(convId: number, content: string, files: UploadedFile[] = []): Promise<{ message_id: number; task_id: number }> {
+  const res = await api.post<APIResponse<{ message_id: number; task_id: number }>>(`/conversations/${convId}/messages`, {
+    content,
+    files,
+  });
   return res.data.data;
 }
 

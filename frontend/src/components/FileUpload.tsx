@@ -1,10 +1,8 @@
-import { useState } from 'react';
-import { Upload, message, List, Button, Tag } from 'antd';
-import { InboxOutlined, FilePdfOutlined, FileImageOutlined, FileExcelOutlined } from '@ant-design/icons';
+import { useRef } from 'react';
+import { Button, List, Tag, Space } from 'antd';
+import { UploadOutlined, FilePdfOutlined, FileImageOutlined, FileExcelOutlined, InboxOutlined, DeleteOutlined } from '@ant-design/icons';
 import { uploadFile } from '@/api/client';
 import type { UploadedFile } from '@/types';
-
-const { Dragger } = Upload;
 
 interface Props {
   files: UploadedFile[];
@@ -19,35 +17,32 @@ function getIcon(mime: string) {
 }
 
 export default function FileUpload({ files, onChange }: Props) {
-  const [uploading, setUploading] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  const handleUpload = async (file: File) => {
-    setUploading(true);
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
     try {
       const result = await uploadFile(file);
       onChange([...files, result]);
-      message.success(`${file.name} 上传成功`);
     } catch {
-      message.error(`${file.name} 上传失败`);
-    } finally {
-      setUploading(false);
+      // ignore
     }
-    return false;
+    if (inputRef.current) inputRef.current.value = '';
   };
 
   return (
     <div>
-      <Dragger
-        multiple
-        showUploadList={false}
-        beforeUpload={handleUpload}
-        disabled={uploading}
-        accept=".pdf,.xlsx,.xls,.jpg,.jpeg,.png,.gif,.webp"
-      >
-        <p className="ant-upload-drag-icon"><InboxOutlined /></p>
-        <p className="ant-upload-text">点击或拖拽文件到此处上传</p>
-        <p className="ant-upload-hint">支持 PDF、Excel、图片</p>
-      </Dragger>
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".pdf,.xlsx,.xls,.jpg,.jpeg,.png,.gif,.webp,.txt,.doc,.docx"
+        onChange={handleFileChange}
+        style={{ display: 'none' }}
+      />
+      <Button icon={<UploadOutlined />} onClick={() => inputRef.current?.click()}>
+        选择文件
+      </Button>
 
       {files.length > 0 && (
         <List
@@ -58,13 +53,13 @@ export default function FileUpload({ files, onChange }: Props) {
             <List.Item
               actions={[
                 <Button
+                  key="remove"
                   type="link"
                   danger
                   size="small"
+                  icon={<DeleteOutlined />}
                   onClick={() => onChange(files.filter((x) => x.stored_name !== f.stored_name))}
-                >
-                  移除
-                </Button>,
+                />,
               ]}
             >
               {getIcon(f.mime_type)}

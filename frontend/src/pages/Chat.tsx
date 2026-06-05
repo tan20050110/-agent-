@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { Input, Button, Space, Typography } from 'antd';
 import { SendOutlined } from '@ant-design/icons';
 import { useChatStore } from '@/stores/chat';
-import { getConversation } from '@/api/client';
+import { getConversation, sendMessage } from '@/api/client';
 import { subscribeTaskStream } from '@/api/sse';
 import MessageBubble from '@/components/MessageBubble';
 import AgentProgress from '@/components/AgentProgress';
@@ -39,8 +39,9 @@ export default function ChatPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!inputText.trim() || !convId) return;
+    if (loading) return;
     setLoading(true);
 
     const userMsg = {
@@ -48,17 +49,30 @@ export default function ChatPage() {
       conversation_id: convId,
       role: 'user' as const,
       content: inputText,
-      attachments: [],
+      attachments: files.map((f) => ({
+        id: 0,
+        filename: f.filename,
+        mime_type: f.mime_type,
+        size: f.size,
+        content_preview: f.content_preview,
+        created_at: new Date().toISOString(),
+      })),
       created_at: new Date().toISOString(),
     };
     useChatStore.getState().addMessage(userMsg);
 
-    subscribeTaskStream(
-      convId,
-      inputText,
-      (evt) => handleSSEEvent(evt),
-      () => setLoading(false)
-    );
+    try {
+      const { task_id } = await sendMessage(convId, inputText, files);
+      subscribeTaskStream(
+        convId,
+        task_id,
+        (evt) => handleSSEEvent(evt),
+        () => setLoading(false),
+        () => setLoading(false),
+      );
+    } catch {
+      setLoading(false);
+    }
 
     setInputText('');
     setFiles([]);

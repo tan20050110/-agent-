@@ -28,5 +28,16 @@ class MessageOut(BaseModel):
         from_attributes = True
 
 
+class FileInfo(BaseModel):
+    filename: str
+    mime_type: str = ""
+    stored_name: str = ""
+    file_path: str = ""
+    size: int = 0
+    content_preview: str | None = None
+    base64: str | None = None
+
+
 class MessageCreate(BaseModel):
     content: str
+    files: list[FileInfo] = []

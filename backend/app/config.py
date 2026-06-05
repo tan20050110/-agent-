@@ -10,7 +10,19 @@ class Settings(BaseSettings):
 
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
-    deepseek_model: str = "deepseek-chat"
+
+    # 不同 Agent 用不同的模型和温度
+    supervisor_model: str = "deepseek-chat"
+    supervisor_temperature: float = 0.3   # 决策需要精确
+
+    document_model: str = "deepseek-chat"
+    document_temperature: float = 0.5     # 分析需要平衡
+
+    vision_model: str = "deepseek-chat"
+    vision_temperature: float = 0.5
+
+    general_model: str = "deepseek-chat"
+    general_temperature: float = 0.7      # 综合报告可以创造性高些
 
     class Config:
         env_file = ".env"
