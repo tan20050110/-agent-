@@ -30,8 +30,16 @@ app.add_middleware(LoggingMiddleware)
 register_error_handlers(app)
 
 from app.api.files import router as files_router
+from app.api.conversations import router as conversations_router
+from app.api.messages import router as messages_router
+from app.api.tasks import router as tasks_router
+from app.api.sse import router as sse_router
 
 app.include_router(files_router, prefix="/api/v1")
+app.include_router(conversations_router, prefix="/api/v1")
+app.include_router(messages_router, prefix="/api/v1")
+app.include_router(tasks_router, prefix="/api/v1")
+app.include_router(sse_router, prefix="/api/v1")
 
 
 @app.get("/health")
