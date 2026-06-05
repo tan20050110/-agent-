@@ -12,6 +12,7 @@ interface Props {
 function getIcon(mime: string) {
   if (mime.startsWith('image/')) return <FileImageOutlined />;
   if (mime.includes('pdf')) return <FilePdfOutlined />;
+  if (mime.includes('word') || mime.includes('document')) return <FilePdfOutlined />;
   if (mime.includes('excel') || mime.includes('sheet')) return <FileExcelOutlined />;
   return <InboxOutlined />;
 }
@@ -36,7 +37,7 @@ export default function FileUpload({ files, onChange }: Props) {
       <input
         ref={inputRef}
         type="file"
-        accept=".pdf,.xlsx,.xls,.jpg,.jpeg,.png,.gif,.webp,.txt,.doc,.docx"
+        accept=".pdf,.docx,.doc,.xlsx,.xls,.txt,.jpg,.jpeg,.png,.gif,.webp"
         onChange={handleFileChange}
         style={{ display: 'none' }}
       />

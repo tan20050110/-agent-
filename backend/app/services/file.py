@@ -29,6 +29,22 @@ def extract_excel_text(file_path: str) -> str:
     return "\n".join(texts)
 
 
+def extract_docx_text(file_path: str) -> str:
+    import docx
+    doc = docx.Document(file_path)
+    texts = []
+    for para in doc.paragraphs:
+        if para.text.strip():
+            texts.append(para.text)
+    # 也读取表格
+    for table in doc.tables:
+        for row in table.rows:
+            row_text = "\t".join(cell.text for cell in row.cells)
+            if row_text.strip():
+                texts.append(row_text)
+    return "\n".join(texts)
+
+
 def encode_image_base64(file_path: str) -> str:
     with open(file_path, "rb") as f:
         return base64.b64encode(f.read()).decode("utf-8")
@@ -40,6 +56,8 @@ def get_preview(filepath: str, mime: str) -> str | None:
     if mime in ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "application/vnd.ms-excel"):
         return extract_excel_text(filepath)
+    if mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+        return extract_docx_text(filepath)
     if mime and (mime.startswith("text/") or mime in ("application/json",)):
         try:
             with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
